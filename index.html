@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="MAPIN — Peta Interaktif untuk memilih rute BRT & Feeder Kota Bandung (FD1, FD2).">
+    <title>MAPIN — Map Information, untuk memilih rute BRT & Feeder</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --navy-950: #0B1F30;
+            --navy-800: #153B59;
+            --navy-600: #1E5B88;
+            --mocha-700: #7A4B24;
+            --mocha-500: #A46B3B;
+            --sand-50: #FAF6F1;
+            --sand-100: #F2E8DC;
+            --ink-900: #0F172A;
+            --ink-600: #475569;
+            --line-soft: rgba(122, 75, 36, 0.18);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif;
+            background: var(--navy-950);
+            color: var(--ink-900);
+            overflow: hidden;
+        }
+
+        header {
+            height: 74px;
+            background:
+                radial-gradient(circle at 85% 20%, rgba(164, 107, 59, 0.35), transparent 45%),
+                linear-gradient(110deg, var(--navy-950) 0%, var(--navy-800) 58%, #3B2D23 100%);
+            color: #FFFFFF;
+            padding: 10px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            border-bottom: 3px solid var(--mocha-500);
+            box-shadow: 0 8px 24px rgba(2, 6, 23, 0.35);
+            position: relative;
+            z-index: 1100;
+        }
+
+        .brand-group { display: flex; align-items: center; gap: 14px; min-width: 0; }
+
+        .logo-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(250, 246, 241, 0.14);
+            padding: 5px 9px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            flex-shrink: 0;
+        }
+
+        .logo-slot {
+            height: 36px;
+            width: auto;
+            max-width: 86px;
+            object-fit: contain;
+            background: #FFFFFF;
+            border-radius: 6px;
+            padding: 2px 5px;
+            display: block;
+        }
+
+        .logo-fallback {
+            display: none;
+            height: 36px;
+            padding: 0 10px;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            background: var(--sand-50);
+            color: var(--mocha-700);
+            border: 1px dashed var(--mocha-500);
+        }
+
+        .header-title h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        .pill-moda {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            background: linear-gradient(135deg, var(--mocha-500), var(--mocha-700));
+            color: #FFFBEB;
+            padding: 3px 9px;
+            border-radius: 999px;
+        }
+
+        .header-title p {
+            margin: 2px 0 0;
+            font-size: 12px;
+            color: #DBEAFE;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .header-meta {
+            text-align: right;
+            font-size: 11px;
+            color: #E2E8F0;
+            flex-shrink: 0;
+        }
+
+        .header-meta strong { color: #FDE68A; }
+
+        #map {
+            height: calc(100vh - 74px);
+            width: 100%;
+        }
+
+        .float-card {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-radius: 16px;
+            border: 1px solid var(--line-soft);
+            box-shadow: 0 16px 36px rgba(11, 31, 48, 0.22);
+            padding: 14px 16px;
+            font-size: 12px;
+            line-height: 1.45;
+            max-height: 79vh;
+            overflow-y: auto;
+        }
+
+        .card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+            padding-bottom: 7px;
+            border-bottom: 1.5px solid var(--sand-100);
+        }
+
+        .card-head h4 {
+            margin: 0;
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--navy-950);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .dot-accent {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--navy-600), var(--mocha-500));
+        }
+
+        .toggle-layer-btn {
+            display: none;
+            border: 1px solid rgba(122, 75, 36, 0.28);
+            background: var(--sand-100);
+            color: var(--mocha-700);
+            border-radius: 8px;
+            padding: 3px 8px;
+            font-family: inherit;
+            font-size: 10px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .route-card { width: min(356px, calc(100vw - 32px)); }
+        .layer-card { width: min(306px, calc(100vw - 32px)); }
+
+        .field-label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--navy-800);
+            margin-bottom: 4px;
+        }
+
+        .search-wrap { position: relative; margin-bottom: 6px; }
+
+        .row-flex { display: flex; gap: 6px; align-items: center; }
+
+        .input-modern {
+            width: 100%;
+            padding: 9px 11px;
+            border-radius: 10px;
+            border: 1px solid #CBD5E1;
+            background: #FFFFFF;
+            font-family: inherit;
+            font-size: 12px;
+            color: var(--ink-900);
+            transition: border-color 0.18s, box-shadow 0.18s;
+        }
+
+        .input-modern:focus {
+            outline: none;
+            border-color: var(--navy-600);
+            box-shadow: 0 0 0 3px rgba(30, 91, 136, 0.16);
+        }
+
+        .suggest-list {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: #FFFFFF;
+            border: 1px solid var(--line-soft);
+            border-radius: 12px;
+            box-shadow: 0 14px 30px rgba(11, 31, 48, 0.22);
+            z-index: 2000;
+            max-height: 220px;
+            overflow-y: auto;
+            display: none;
+        }
+
+        .suggest-list.show { display: block; }
+
+        .suggest-item {
+            padding: 8px 11px;
+            cursor: pointer;
+            border-bottom: 1px solid #F1F5F9;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .suggest-item:last-child { border-bottom: none; }
+        .suggest-item:hover { background: var(--sand-50); }
+
+        .suggest-main { font-size: 12px; font-weight: 600; color: var(--navy-950); }
+        .suggest-sub { font-size: 10.5px; color: var(--ink-600); }
+
+        .btn {
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            border: none;
+            border-radius: 10px;
+            padding: 9px 12px;
+            cursor: pointer;
+            transition: transform 0.12s, filter 0.15s;
+        }
+
+        .btn:active { transform: scale(0.98); }
+
+        .btn-gps {
+            background: linear-gradient(135deg, var(--mocha-500), var(--mocha-700));
+            color: #FFFFFF;
+            white-space: nowrap;
+        }
+
+        .btn-route {
+            flex: 1;
+            background: linear-gradient(135deg, var(--navy-950), var(--navy-600));
+            color: #FFFFFF;
+        }
+
+        .btn-reset {
+            background: var(--sand-100);
+            color: var(--mocha-700);
+            border: 1px solid rgba(122, 75, 36, 0.25);
+        }
+
+        .status-note {
+            font-size: 11px;
+            color: var(--ink-600);
+            margin-bottom: 9px;
+        }
+
+        .route-result {
+            margin-top: 10px;
+            background: linear-gradient(180deg, var(--sand-50), #FFFFFF);
+            border: 1px solid rgba(122, 75, 36, 0.24);
+            border-left: 4px solid var(--mocha-700);
+            border-radius: 12px;
+            padding: 10px 12px;
+            display: none;
+        }
+
+        .route-result.show { display: block; }
+
+        .stop-summary {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 9px;
+            padding: 7px 9px;
+            margin-bottom: 8px;
+        }
+
+        .tag {
+            display: inline-block;
+            font-size: 9.5px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            margin-left: 5px;
+        }
+
+        .tag-brt { background: #DBEAFE; color: var(--navy-950); }
+        .tag-fd1 { background: #E0F2FE; color: #0369A1; }
+        .tag-fd2 { background: var(--sand-100); color: var(--mocha-700); }
+
+        .seg-row { margin-bottom: 5px; font-size: 11.3px; }
+
+        .total-row {
+            margin-top: 7px;
+            padding-top: 7px;
+            border-top: 1px dashed rgba(122, 75, 36, 0.35);
+            font-weight: 700;
+            color: var(--navy-950);
+            font-size: 12px;
+        }
+
+        .layer-row {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+            margin: 7px 0;
+        }
+
+        .layer-row label {
+            display: flex;
+            align-items: flex-start;
+            gap: 7px;
+            cursor: pointer;
+            margin: 0;
+        }
+
+        .layer-row input[type="checkbox"] { accent-color: var(--mocha-700); margin-top: 3px; }
+        .layer-title { font-weight: 600; color: var(--navy-950); display: block; }
+        .layer-desc { font-size: 10.2px; color: var(--ink-600); display: block; line-height: 1.3; }
+
+        .swatch {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            border: 1.5px solid #FFFFFF;
+            box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.25);
+            margin-top: 3px;
+            flex-shrink: 0;
+        }
+
+        .line-kota { width: 16px; height: 3px; background: var(--navy-950); margin-top: 7px; flex-shrink: 0; }
+        .line-kec { width: 16px; border-top: 2px dashed var(--mocha-500); margin-top: 7px; flex-shrink: 0; }
+
+        .badge-cnt {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--mocha-700);
+            background: var(--sand-100);
+            padding: 2px 7px;
+            border-radius: 999px;
+            flex-shrink: 0;
+        }
+
+        .legend-route {
+            margin-top: 9px;
+            padding-top: 8px;
+            border-top: 1px solid #E2E8F0;
+            font-size: 10.5px;
+            color: var(--ink-600);
+        }
+
+        .legend-item { display: flex; align-items: center; gap: 7px; margin: 4px 0; }
+        .dash-red { width: 18px; border-top: 3px dashed #DC2626; flex-shrink: 0; }
+        .solid-green { width: 18px; height: 4px; border-radius: 2px; background: #16A34A; flex-shrink: 0; }
+
+        .basemap-switch {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .bm-btn {
+            border: 1px solid #CBD5E1;
+            background: #FFFFFF;
+            color: var(--navy-950);
+            border-radius: 9px;
+            padding: 6px 8px;
+            font-family: inherit;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .bm-btn.active {
+            background: linear-gradient(135deg, var(--navy-800), var(--mocha-700));
+            color: #FFFFFF;
+            border-color: transparent;
+        }
+
+        .pin-label {
+            background: rgba(255, 255, 255, 0.96);
+            border: 1.5px solid var(--navy-950);
+            color: var(--navy-950);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 7px;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+            white-space: nowrap;
+        }
+
+        .popup-scroll { max-height: 185px; overflow-y: auto; font-size: 12px; font-family: 'Plus Jakarta Sans', sans-serif; }
+        .popup-title { font-weight: 700; color: var(--navy-950); margin-bottom: 4px; border-bottom: 2px solid var(--sand-100); padding-bottom: 3px; }
+
+        /* Khusus HP: ukuran desktop di atas tidak diubah, legenda lebih kecil & bisa ditutup */
+        @media (max-width: 768px) {
+            header {
+                height: auto;
+                min-height: 64px;
+                padding: 8px 12px;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .header-meta { display: none; }
+            .header-title h1 { font-size: 16px; white-space: normal; }
+            .header-title p { font-size: 10.5px; white-space: normal; }
+            .logo-slot { height: 28px; max-width: 64px; }
+
+            #map { height: calc(100dvh - 88px); }
+
+            .leaflet-top.leaflet-right .leaflet-control,
+            .leaflet-bottom.leaflet-left .leaflet-control {
+                margin: 6px !important;
+            }
+
+            .toggle-layer-btn { display: inline-flex; align-items: center; }
+
+            .float-card.layer-card {
+                width: 172px !important;
+                max-height: 24dvh !important;
+                padding: 7px 9px !important;
+                border-radius: 11px !important;
+                font-size: 10px !important;
+            }
+            .layer-card .card-head { margin-bottom: 4px; padding-bottom: 3px; }
+            .layer-card .card-head h4 { font-size: 10.5px; gap: 5px; }
+            .layer-card .layer-row { margin: 2px 0; gap: 4px; }
+            .layer-card .layer-title { font-size: 9.8px; }
+            .layer-card .layer-desc,
+            .layer-card .legend-route { display: none !important; }
+            .layer-card .badge-cnt { font-size: 8.8px; padding: 1px 4px; }
+
+            .layer-card.collapsed .layer-body { display: none; }
+            .layer-card.collapsed { width: auto !important; max-height: none !important; }
+            .layer-card.collapsed .card-head { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+
+            .float-card.route-card {
+                width: calc(100vw - 12px) !important;
+                max-height: 30dvh !important;
+                padding: 9px 11px !important;
+                border-radius: 12px !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand-group">
+            <div class="logo-wrap">
+                <img src="data/logo_spig.png" alt="Logo SPIG" class="logo-slot"
+                     onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='data/logo_spig.png';}else{this.style.display='none';this.nextElementSibling.style.display='inline-flex';}">
+                <span class="logo-fallback">SPIG</span>
+                <img src="data/logo_dishub.png" alt="Logo Dishub" class="logo-slot"
+                     onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='data/logo_dishub.jpg';}else{this.style.display='none';this.nextElementSibling.style.display='inline-flex';}">
+                <span class="logo-fallback">DISHUB</span>
+            </div>
+            <div class="header-title">
+                <h1>MAPIN <span class="pill-moda">BRT, FD1 &amp; FD2</span></h1>
+                <p>Map Information, untuk memilih rute BRT &amp; Feeder Kota Bandung</p>
+            </div>
+        </div>
+        <div class="header-meta">
+            <div>Sistem Informasi Geografis Transportasi</div>
+            <div><strong>SPIG × Dishub Kota Bandung</strong></div>
+        </div>
+    </header>
+
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const map = L.map('map', { zoomControl: true }).setView([-6.9175, 107.6191], 13);
+
+        const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19
+        });
+
+        const satelitLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 19
+        });
+
+        osmLayer.addTo(map);
+
+        function formatPopup(judul, props) {
+            if (!props || typeof props !== 'object') {
+                return '<div class="popup-scroll"><div class="popup-title">' + judul + '</div>Tidak ada atribut</div>';
+            }
+            const rows = Object.entries(props)
+                .filter(function ([, v]) { return v !== null && v !== undefined && String(v).trim() !== ''; })
+                .map(function ([k, v]) { return '<div><strong>' + k + ':</strong> ' + v + '</div>'; })
+                .join('');
+            return '<div class="popup-scroll"><div class="popup-title">' + judul + '</div>' + (rows || 'Tidak ada atribut terisi') + '</div>';
+        }
+
+        const batasKotaLayer = L.geoJSON(null, {
+            style: { color: '#0B1F30', weight: 3, opacity: 0.92, fillOpacity: 0 },
+            onEachFeature: function (feature, layer) {
+                const nama = feature?.properties?.name || feature?.properties?.NAMOBJ || feature?.properties?.WADMKC || 'Kota Bandung';
+                layer.bindPopup(formatPopup('Batas Kota Bandung — ' + nama, feature.properties || {}));
+            }
+        }).addTo(map);
+
+        const batasKecamatanLayer = L.geoJSON(null, {
+            style: { color: '#A46B3B', weight: 1.5, opacity: 0.88, dashArray: '5, 4', fillOpacity: 0 },
+            onEachFeature: function (feature, layer) {
+                const nama = feature?.properties?.NAMOBJ || feature?.properties?.WADMKC || feature?.properties?.name || feature?.properties?.nama || 'Kecamatan';
+                layer.bindPopup(formatPopup('Batas Kecamatan — ' + nama, feature.properties || {}));
+            }
+        }).addTo(map);
+
+        function pointStyle(color) {
+            return { radius: 5.5, fillColor: color, color: '#FFFFFF', weight: 1.5, opacity: 1, fillOpacity: 0.92 };
+        }
+
+        function createPointLayer(title, color) {
+            return L.geoJSON(null, {
+                filter: function (feature) {
+                    const t = feature?.geometry?.type;
+                    return t === 'Point' || t === 'MultiPoint';
+                },
+                pointToLayer: function (_, latlng) { return L.circleMarker(latlng, pointStyle(color)); },
+                onEachFeature: function (feature, layer) { layer.bindPopup(formatPopup(title, feature.properties || {})); }
+            });
+        }
+
+        const brtOnLayer = L.layerGroup().addTo(map);
+        const brtOffLayer = createPointLayer('BRT - Off (Titik Berhenti/Turun BRT)', '#7A4B24').addTo(map);
+        const brtEndLayer = createPointLayer('BRT - End (Titik Akhir/Ujung Rute BRT)', '#B91C1C').addTo(map);
+        const halteFd1Layer = L.layerGroup().addTo(map);
+        const halteFd2Layer = L.layerGroup().addTo(map);
+
+        const layerConfigs = [
+            { id: 'brtOn', label: 'BRT - On', desc: 'Titik awal / keberangkatan layanan BRT', layer: brtOnLayer, color: '#153B59', kind: 'circle' },
+            { id: 'brtOff', label: 'BRT - Off', desc: 'Titik pemberhentian / penurunan BRT', layer: brtOffLayer, color: '#7A4B24', kind: 'circle' },
+            { id: 'brtEnd', label: 'BRT - End', desc: 'Titik akhir / ujung koridor BRT', layer: brtEndLayer, color: '#B91C1C', kind: 'circle' },
+            { id: 'halteFd1', label: 'Halte Feeder 1 (FD1)', desc: 'Titik halte koridor Feeder 1', layer: halteFd1Layer, color: '#0284C7', kind: 'circle' },
+            { id: 'halteFd2', label: 'Halte Feeder 2 (FD2)', desc: 'Titik halte koridor Feeder 2', layer: halteFd2Layer, color: '#D97706', kind: 'circle' },
+            { id: 'batasKota', label: 'Batas Kota Bandung', desc: 'Batas administratif kota', layer: batasKotaLayer, kind: 'kota' },
+            { id: 'batasKec', label: 'Batas Kecamatan', desc: 'Batas wilayah kecamatan (tanpa pin)', layer: batasKecamatanLayer, kind: 'kec' }
+        ];
+
+        const layerPanel = L.control({ position: 'topright' });
+        layerPanel.onAdd = function () {
+            const div = L.DomUtil.create('div', 'float-card layer-card');
+            if (window.innerWidth <= 768) div.classList.add('collapsed');
+            L.DomEvent.disableClickPropagation(div);
+            L.DomEvent.disableScrollPropagation(div);
+
+            let html =
+                '<div class="card-head">' +
+                '<h4><span class="dot-accent"></span>Layer &amp; Legenda</h4>' +
+                '<button type="button" class="toggle-layer-btn" id="btnToggleLayer">' + (window.innerWidth <= 768 ? 'Buka' : 'Tutup') + '</button>' +
+                '</div>' +
+                '<div class="layer-body">';
+
+            layerConfigs.forEach(function (cfg) {
+                let icon = '<span class="swatch" style="background:' + cfg.color + ';"></span>';
+                if (cfg.kind === 'kota') icon = '<span class="line-kota"></span>';
+                if (cfg.kind === 'kec') icon = '<span class="line-kec"></span>';
+
+                html += '<div class="layer-row">' +
+                    '<label><input type="checkbox" id="chk-' + cfg.id + '" checked> ' + icon +
+                    '<span><span class="layer-title">' + cfg.label + '</span><span class="layer-desc">' + cfg.desc + '</span></span></label>' +
+                    '<span class="badge-cnt" id="cnt-' + cfg.id + '">0</span></div>';
+            });
+
+            html += '<div class="legend-route">' +
+                '<strong style="color:#0B1F30;">Keterangan Garis Rute:</strong>' +
+                '<div class="legend-item"><span class="dash-red"></span><span><strong>Merah Putus-Putus:</strong> Akses jalan kaki ke/dari halte</span></div>' +
+                '<div class="legend-item"><span class="solid-green"></span><span><strong>Hijau Solid:</strong> Jalur utama antarhalte</span></div>' +
+                '</div>' +
+                '<div class="legend-route">' +
+                '<strong style="color:#0B1F30;">Basemap:</strong>' +
+                '<div class="basemap-switch">' +
+                '<button type="button" class="bm-btn active" id="btnBmOsm">OSM</button>' +
+                '<button type="button" class="bm-btn" id="btnBmSat">Satelit</button>' +
+                '</div></div></div>';
+
+            div.innerHTML = html;
+
+            const btnToggle = div.querySelector('#btnToggleLayer');
+            btnToggle.addEventListener('click', function () {
+                const isCollapsed = div.classList.toggle('collapsed');
+                btnToggle.textContent = isCollapsed ? 'Buka' : 'Tutup';
+            });
+
+            return div;
+        };
+        layerPanel.addTo(map);
+
+        function updateCounts() {
+            ['brtOn', 'brtOff', 'brtEnd', 'halteFd1', 'halteFd2', 'batasKota', 'batasKec'].forEach(function (id) {
+                const cfg = layerConfigs.find(function (x) { return x.id === id; });
+                const el = document.getElementById('cnt-' + id);
+                if (cfg && el && typeof cfg.layer.getLayers === 'function') {
+                    el.textContent = String(cfg.layer.getLayers().length);
+                }
+            });
+        }
+
+        layerConfigs.forEach(function (cfg) {
+            const chk = document.getElementById('chk-' + cfg.id);
+            if (!chk) return;
+            chk.addEventListener('change', function () {
+                if (chk.checked) map.addLayer(cfg.layer);
+                else map.removeLayer(cfg.layer);
+            });
+        });
+
+        const btnBmOsm = document.getElementById('btnBmOsm');
+        const btnBmSat = document.getElementById('btnBmSat');
+        btnBmOsm.addEventListener('click', function () {
+            map.removeLayer(satelitLayer);
+            osmLayer.addTo(map);
+            btnBmOsm.classList.add('active');
+            btnBmSat.classList.remove('active');
+        });
+        btnBmSat.addEventListener('click', function () {
+            map.removeLayer(osmLayer);
+            satelitLayer.addTo(map);
+            btnBmSat.classList.add('active');
+            btnBmOsm.classList.remove('active');
+        });
+
+        async function loadLocalGeoJson(candidates, targetLayer) {
+            for (const url of candidates) {
+                try {
+                    const r = await fetch(encodeURI(url));
+                    if (!r.ok) continue;
+                    const gj = await r.json();
+                    targetLayer.clearLayers();
+                    targetLayer.addData(gj);
+                    if (targetLayer.getLayers().length > 0) {
+                        updateCounts();
+                        return true;
+                    }
+                } catch (e) {}
+            }
+            return false;
+        }
+
+        async function loadBoundaries() {
+            await loadLocalGeoJson([
+                'data/batas kota bandung.json',
+                'data/batas kota bandung',
+                'data/batas kota bandung.geojson',
+                'data/batas_kota_bandung.geojson'
+            ], batasKotaLayer);
+
+            await loadLocalGeoJson([
+                'data/Batas kecamatan.json',
+                'data/Batas kecamatan',
+                'data/batas kecamatan',
+                'data/Batas kecamatan.geojson',
+                'data/batas_kecamatan_bandung.geojson'
+            ], batasKecamatanLayer);
+
+            batasKotaLayer.bringToFront();
+            batasKecamatanLayer.bringToFront();
+        }
+        loadBoundaries();
+
+        const stopIndex = [];
+
+        function getStopName(props, fallback) {
+            return props?.name || props?.nama || props?.Nama || props?.CATATAN || fallback;
+        }
+
+        function getLayerLatLng(layer) {
+            if (typeof layer.getLatLng === 'function') return layer.getLatLng();
+            if (typeof layer.getBounds === 'function' && layer.getBounds().isValid()) return layer.getBounds().getCenter();
+            return null;
+        }
+
+        function loadGeoJsonPoints(candidates, targetLayer, fallback, moda, color) {
+            return (async function () {
+                for (const url of candidates) {
+                    try {
+                        const r = await fetch(encodeURI(url));
+                        if (!r.ok) continue;
+                        const data = await r.json();
+                        const gj = L.geoJSON(data, {
+                            filter: function (f) {
+                                const t = f?.geometry?.type;
+                                return t === 'Point' || t === 'MultiPoint';
+                            },
+                            pointToLayer: function (_, latlng) { return L.circleMarker(latlng, pointStyle(color)); },
+                            onEachFeature: function (feature, layer) { layer.bindPopup(formatPopup(fallback, feature.properties || {})); }
+                        });
+                        gj.eachLayer(function (lyr) {
+                            lyr.addTo(targetLayer);
+                            const ll = getLayerLatLng(lyr);
+                            const name = getStopName(lyr.feature?.properties, fallback);
+                            if (ll && name) stopIndex.push({ name: name, latlng: ll, moda: moda, sub: fallback });
+                        });
+                        updateCounts();
+                        return;
+                    } catch (e) {}
+                }
+            })();
+        }
+
+        async function loadFeederPoints(candidates, targetLayer, moda, labelJudul, warna) {
+            for (const url of candidates) {
+                try {
+                    const r = await fetch(encodeURI(url));
+                    if (!r.ok) continue;
+                    const data = await r.json();
+                    let added = 0;
+
+                    const addPt = function (latV, lonV, props) {
+                        const lat = parseFloat(latV), lon = parseFloat(lonV);
+                        if (isNaN(lat) || isNaN(lon)) return;
+                        const ll = L.latLng(lat, lon);
+                        const m = L.circleMarker(ll, pointStyle(warna))
+                            .bindPopup(formatPopup(labelJudul, props))
+                            .addTo(targetLayer);
+                        m.feature = { type: 'Feature', properties: props || {} };
+                        stopIndex.push({ name: getStopName(props, labelJudul), latlng: ll, moda: moda, sub: labelJudul });
+                        added++;
+                    };
+
+                    const walkGeom = function (geom, props) {
+                        if (!geom) return;
+                        if (geom.type === 'Point' && Array.isArray(geom.coordinates)) {
+                            const c = geom.coordinates;
+                            const swap = Math.abs(c[0]) > 90;
+                            addPt(swap ? c[1] : c[0], swap ? c[0] : c[1], props);
+                        } else if (geom.type === 'MultiPoint' && Array.isArray(geom.coordinates)) {
+                            geom.coordinates.forEach(function (c) {
+                                const swap = Math.abs(c[0]) > 90;
+                                addPt(swap ? c[1] : c[0], swap ? c[0] : c[1], props);
+                            });
+                        } else if (geom.type === 'GeometryCollection' && Array.isArray(geom.geometries)) {
+                            geom.geometries.forEach(function (g) {
+                                if (g?.type === 'Point' || g?.type === 'MultiPoint') walkGeom(g, props);
+                            });
+                        }
+                    };
+
+                    if (Array.isArray(data?.features)) {
+                        data.features.forEach(function (f) {
+                            const p = f.properties || f.attributes || {};
+                            if (f.geometry) {
+                                if (f.geometry.type === 'Point' || f.geometry.type === 'MultiPoint' || f.geometry.type === 'GeometryCollection') {
+                                    walkGeom(f.geometry, p);
+                                }
+                            } else {
+                                addPt(p.lat ?? p.latitude ?? p.Y, p.lon ?? p.lng ?? p.longitude ?? p.X, p);
+                            }
+                        });
+                    } else if (data?.geometry && (data.geometry.type === 'Point' || data.geometry.type === 'MultiPoint' || data.geometry.type === 'GeometryCollection')) {
+                        walkGeom(data.geometry, data.properties || data.attributes || {});
+                    } else if (Array.isArray(data)) {
+                        data.forEach(function (item) {
+                            const p = item.properties || item.attributes || item;
+                            addPt(p.lat ?? p.latitude ?? p.Y, p.lon ?? p.lng ?? p.longitude ?? p.X, p);
+                        });
+                    }
+
+                    if (added > 0) {
+                        updateCounts();
+                        return;
+                    }
+                } catch (e) {}
+            }
+        }
+
+        loadFeederPoints(['data/brt_on.json', 'data/brt_on', 'data/brt_on.geojson'], brtOnLayer, 'BRT', 'BRT - On', '#153B59');
+        loadGeoJsonPoints(['data/brt_off.geojson', 'data/brt_off'], brtOffLayer, 'BRT - Off', 'BRT', '#7A4B24');
+        loadGeoJsonPoints(['data/brt_end.geojson', 'data/brt_end'], brtEndLayer, 'BRT - End', 'BRT', '#B91C1C');
+        loadFeederPoints(['data/Halte Feeder 1.json', 'data/Halte Feeder 1', 'data/Halte Feeder 1.geojson'], halteFd1Layer, 'FD1', 'Halte Feeder 1 (FD1)', '#0284C7');
+        loadFeederPoints(['data/Halte Feeder 2.json', 'data/Halte Feeder 2', 'data/Halte Feeder 2.geojson'], halteFd2Layer, 'FD2', 'Halte Feeder 2 (FD2)', '#D97706');
+
+        const MAX_ACCESS_KM = 2.5;
+        let originMarker = null;
+        let selectedOrigin = null;
+        let selectedDestination = null;
+        const routeLayer = L.layerGroup().addTo(map);
+        let focusMode = false;
+        const savedLayerState = new Map();
+
+        const routePanel = L.control({ position: 'bottomleft' });
+        routePanel.onAdd = function () {
+            const div = L.DomUtil.create('div', 'float-card route-card');
+            L.DomEvent.disableClickPropagation(div);
+            L.DomEvent.disableScrollPropagation(div);
+
+            div.innerHTML =
+                '<div class="card-head"><h4><span class="dot-accent"></span>Pilih Rute BRT &amp; Feeder</h4></div>' +
+                '<label class="field-label">Lokasi Asal</label>' +
+                '<div class="search-wrap">' +
+                '<div class="row-flex">' +
+                '<input type="text" id="inputAsal" class="input-modern" autocomplete="off" placeholder="Lokasi asal">' +
+                '<button type="button" id="btnGps" class="btn btn-gps">GPS</button>' +
+                '</div>' +
+                '<div id="suggestAsal" class="suggest-list"></div>' +
+                '</div>' +
+                '<div id="statusAsal" class="status-note">Asal: belum dipilih</div>' +
+                '<label class="field-label">Lokasi Tujuan</label>' +
+                '<div class="search-wrap">' +
+                '<input type="text" id="inputTujuan" class="input-modern" autocomplete="off" placeholder="Lokasi tujuan">' +
+                '<div id="suggestTujuan" class="suggest-list"></div>' +
+                '</div>' +
+                '<div class="row-flex" style="margin-top:8px;">' +
+                '<button type="button" id="btnRute" class="btn btn-route">Tunjukkan Jalur</button>' +
+                '<button type="button" id="btnReset" class="btn btn-reset">Reset</button>' +
+                '</div>' +
+                '<div id="hasilRute" class="route-result"></div>';
+            return div;
+        };
+        routePanel.addTo(map);
+
+        const inputAsal = document.getElementById('inputAsal');
+        const inputTujuan = document.getElementById('inputTujuan');
+        const suggestAsal = document.getElementById('suggestAsal');
+        const suggestTujuan = document.getElementById('suggestTujuan');
+        const statusAsal = document.getElementById('statusAsal');
+        const hasilRute = document.getElementById('hasilRute');
+
+        async function searchPlacesGMapsStyle(query) {
+            const q = query.trim();
+            if (q.length < 2) return [];
+            const ql = q.toLowerCase();
+            const results = [];
+
+            stopIndex
+                .filter(function (s) { return s.name.toLowerCase().includes(ql); })
+                .slice(0, 4)
+                .forEach(function (s) {
+                    results.push({ label: s.name, sub: s.sub, latlng: s.latlng });
+                });
+
+            try {
+                const url = 'https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&countrycodes=id&viewbox=107.52,-6.82,107.75,-7.02&bounded=0&q=' + encodeURIComponent(q + ' Bandung');
+                const res = await fetch(url);
+                const data = await res.json();
+                if (Array.isArray(data)) {
+                    data.forEach(function (item) {
+                        const parts = (item.display_name || '').split(',');
+                        results.push({ label: parts[0] || q, sub: parts.slice(1, 3).join(',').trim() || 'Kota Bandung', latlng: L.latLng(parseFloat(item.lat), parseFloat(item.lon)) });
+                    });
+                }
+            } catch (e) {}
+
+            if (results.length < 3) {
+                try {
+                    const pRes = await fetch('https://photon.komoot.io/api/?limit=5&lat=-6.9175&lon=107.6191&q=' + encodeURIComponent(q + ' Bandung'));
+                    const pData = await pRes.json();
+                    (pData?.features || []).forEach(function (f) {
+                        const c = f.geometry?.coordinates, pr = f.properties || {};
+                        if (Array.isArray(c) && c.length >= 2) {
+                            results.push({ label: pr.name || q, sub: [pr.street, pr.city || 'Bandung'].filter(Boolean).join(', '), latlng: L.latLng(c[1], c[0]) });
+                        }
+                    });
+                } catch (e) {}
+            }
+            return results.slice(0, 7);
+        }
+
+        function attachAutocomplete(inputEl, listEl, onPick) {
+            let timer = null;
+            inputEl.addEventListener('input', function () {
+                onPick(null);
+                clearTimeout(timer);
+                const q = inputEl.value.trim();
+                if (q.length < 2) { listEl.classList.remove('show'); return; }
+                timer = setTimeout(async function () {
+                    const items = await searchPlacesGMapsStyle(q);
+                    if (!items.length) { listEl.classList.remove('show'); return; }
+                    listEl.innerHTML = items.map(function (it, idx) {
+                        return '<div class="suggest-item" data-idx="' + idx + '"><span class="suggest-main">' + it.label + '</span><span class="suggest-sub">' + it.sub + '</span></div>';
+                    }).join('');
+                    listEl.classList.add('show');
+                    listEl.querySelectorAll('.suggest-item').forEach(function (el) {
+                        el.addEventListener('click', function () {
+                            const chosen = items[Number(el.dataset.idx)];
+                            inputEl.value = chosen.label;
+                            onPick(chosen);
+                            listEl.classList.remove('show');
+                        });
+                    });
+                }, 260);
+            });
+            document.addEventListener('click', function (ev) {
+                if (!inputEl.contains(ev.target) && !listEl.contains(ev.target)) listEl.classList.remove('show');
+            });
+        }
+
+        attachAutocomplete(inputAsal, suggestAsal, function (chosen) {
+            selectedOrigin = chosen;
+            if (chosen) setOrigin(chosen.latlng, chosen.label);
+        });
+        attachAutocomplete(inputTujuan, suggestTujuan, function (chosen) { selectedDestination = chosen; });
+
+        function setOrigin(latlng, label) {
+            selectedOrigin = { label: label, latlng: latlng };
+            if (originMarker) map.removeLayer(originMarker);
+            originMarker = L.circleMarker(latlng, { radius: 7.5, fillColor: '#0B1F30', color: '#FFFFFF', weight: 2.5, fillOpacity: 1 })
+                .bindPopup('<strong>Asal:</strong> ' + label).addTo(map);
+            statusAsal.textContent = 'Asal: ' + label;
+        }
+
+        function detectGps(centerMap) {
+            if (!navigator.geolocation) { statusAsal.textContent = 'GPS tidak didukung.'; return; }
+            statusAsal.textContent = 'Mendeteksi lokasi GPS...';
+            navigator.geolocation.getCurrentPosition(function (pos) {
+                const ll = L.latLng(pos.coords.latitude, pos.coords.longitude);
+                inputAsal.value = '';
+                setOrigin(ll, 'Lokasi Saya (GPS)');
+                if (centerMap) map.setView(ll, 15);
+            }, function () { statusAsal.textContent = 'GPS tidak aktif.'; });
+        }
+        document.getElementById('btnGps').addEventListener('click', function () { detectGps(true); });
+
+        function kmBetween(a, b) { return map.distance(a, b) / 1000; }
+        function estMins(km, kph) { return Math.max(1, Math.round((km / kph) * 60)); }
+
+        async function fetchRoadSegment(a, b, mode) {
+            const prof = mode === 'walk' ? 'foot' : 'driving';
+            try {
+                const res = await fetch('https://router.project-osrm.org/route/v1/' + prof + '/' + a.lng + ',' + a.lat + ';' + b.lng + ',' + b.lat + '?overview=full&geometries=geojson');
+                const data = await res.json();
+                const r = data?.routes?.[0];
+                if (r?.geometry?.coordinates) {
+                    return { latlngs: r.geometry.coordinates.map(function (c) { return [c[1], c[0]]; }), km: r.distance / 1000, min: Math.max(1, Math.round(r.duration / 60)) };
+                }
+            } catch (e) {}
+            const km = kmBetween(a, b);
+            return { latlngs: [a, b], km: km, min: estMins(km, mode === 'walk' ? 4.5 : 20) };
+        }
+
+        function nearestStop(latlng, filterModa) {
+            const pool = [];
+            if (!filterModa || filterModa === 'FD1') {
+                halteFd1Layer.eachLayer(function (l) {
+                    const ll = getLayerLatLng(l);
+                    if (ll) pool.push({ moda: 'FD1', labelModa: 'Halte Feeder 1 (FD1)', name: getStopName(l.feature?.properties, 'Halte Feeder 1 (FD1)'), latlng: ll, km: kmBetween(latlng, ll) });
+                });
+            }
+            if (!filterModa || filterModa === 'FD2') {
+                halteFd2Layer.eachLayer(function (l) {
+                    const ll = getLayerLatLng(l);
+                    if (ll) pool.push({ moda: 'FD2', labelModa: 'Halte Feeder 2 (FD2)', name: getStopName(l.feature?.properties, 'Halte Feeder 2 (FD2)'), latlng: ll, km: kmBetween(latlng, ll) });
+                });
+            }
+            if (!filterModa || filterModa === 'BRT') {
+                [brtOnLayer, brtOffLayer, brtEndLayer].forEach(function (grp) {
+                    grp.eachLayer(function (l) {
+                        const ll = getLayerLatLng(l);
+                        if (ll) pool.push({ moda: 'BRT', labelModa: 'BRT', name: getStopName(l.feature?.properties, 'Halte BRT'), latlng: ll, km: kmBetween(latlng, ll) });
+                    });
+                });
+            }
+            pool.sort(function (a, b) { return a.km - b.km; });
+            return pool[0] || null;
+        }
+
+        function enterFocusMode() {
+            if (focusMode) return;
+            focusMode = true;
+            layerConfigs.forEach(function (cfg) {
+                if (cfg.id === 'batasKota' || cfg.id === 'batasKec') {
+                    if (!map.hasLayer(cfg.layer)) map.addLayer(cfg.layer);
+                    return;
+                }
+                savedLayerState.set(cfg.id, map.hasLayer(cfg.layer));
+                if (map.hasLayer(cfg.layer)) map.removeLayer(cfg.layer);
+            });
+        }
+
+        function exitFocusMode() {
+            if (!focusMode) return;
+            focusMode = false;
+            layerConfigs.forEach(function (cfg) {
+                if (cfg.id === 'batasKota' || cfg.id === 'batasKec') {
+                    if (!map.hasLayer(cfg.layer)) map.addLayer(cfg.layer);
+                    return;
+                }
+                if (savedLayerState.get(cfg.id) && !map.hasLayer(cfg.layer)) map.addLayer(cfg.layer);
+            });
+            savedLayerState.clear();
+        }
+
+        function modaTag(moda) {
+            if (moda === 'FD1') return '<span class="tag tag-fd1">Halte Feeder 1 (FD1)</span>';
+            if (moda === 'FD2') return '<span class="tag tag-fd2">Halte Feeder 2 (FD2)</span>';
+            return '<span class="tag tag-brt">BRT</span>';
+        }
+
+        document.getElementById('btnRute').addEventListener('click', async function () {
+            hasilRute.classList.add('show');
+
+            if (!selectedOrigin && inputAsal.value.trim()) {
+                const hits = await searchPlacesGMapsStyle(inputAsal.value);
+                if (hits[0]) setOrigin(hits[0].latlng, hits[0].label);
+            }
+            if (!selectedOrigin) { hasilRute.innerHTML = '<span style="color:#B91C1C;">Pilih lokasi asal atau klik GPS.</span>'; return; }
+
+            if (!selectedDestination && inputTujuan.value.trim()) {
+                const hits = await searchPlacesGMapsStyle(inputTujuan.value);
+                if (hits[0]) selectedDestination = hits[0];
+            }
+            if (!selectedDestination) { hasilRute.innerHTML = '<span style="color:#B91C1C;">Lokasi tujuan tidak ditemukan.</span>'; return; }
+
+            const startStop = nearestStop(selectedOrigin.latlng, null);
+            if (!startStop || startStop.km > MAX_ACCESS_KM) {
+                hasilRute.innerHTML = '<div style="color:#B91C1C;font-weight:700;">Belum bisa diakses menggunakan Feeder atau BRT</div><div style="color:#475569;">Halte terdekat dari asal berada di luar jangkauan.</div>';
+                return;
+            }
+
+            let endStop = nearestStop(selectedDestination.latlng, startStop.moda);
+            if (!endStop || endStop.km > MAX_ACCESS_KM) {
+                const brtFallback = nearestStop(selectedDestination.latlng, 'BRT');
+                if (brtFallback && brtFallback.km <= MAX_ACCESS_KM) {
+                    endStop = brtFallback;
+                } else {
+                    hasilRute.innerHTML = '<div style="color:#B91C1C;font-weight:700;">Belum bisa diakses menggunakan Feeder atau BRT</div><div style="color:#475569;">Tidak ada halte yang terjangkau di dekat tujuan.</div>';
+                    return;
+                }
+            }
+
+            hasilRute.innerHTML = '<span style="color:#475569;">Menghitung jalur ' + startStop.labelModa + '...</span>';
+
+            let transitStop = null;
+            if ((startStop.moda === 'FD1' || startStop.moda === 'FD2') && endStop.moda === 'BRT') {
+                const cand = nearestStop(startStop.latlng, 'BRT');
+                if (cand && cand.name !== endStop.name) transitStop = cand;
+            }
+
+            enterFocusMode();
+            routeLayer.clearLayers();
+
+            const [segWalk1, segWalk2] = await Promise.all([
+                fetchRoadSegment(selectedOrigin.latlng, startStop.latlng, 'walk'),
+                fetchRoadSegment(endStop.latlng, selectedDestination.latlng, 'walk')
+            ]);
+
+            let segMain;
+            let transitHtml = '';
+            if (transitStop) {
+                const [s1, s2] = await Promise.all([
+                    fetchRoadSegment(startStop.latlng, transitStop.latlng, 'transit'),
+                    fetchRoadSegment(transitStop.latlng, endStop.latlng, 'transit')
+                ]);
+                L.circleMarker(transitStop.latlng, { radius: 8, fillColor: '#A46B3B', color: '#FFF', weight: 2.5, fillOpacity: 1 })
+                    .bindTooltip('Transit BRT: ' + transitStop.name, { permanent: true, direction: 'top', className: 'pin-label' }).addTo(routeLayer);
+                L.polyline(s1.latlngs, { color: startStop.moda === 'FD1' ? '#0284C7' : '#D97706', weight: 5, opacity: 0.95 }).addTo(routeLayer);
+                L.polyline(s2.latlngs, { color: '#16A34A', weight: 5, opacity: 0.95 }).addTo(routeLayer);
+                segMain = { km: s1.km + s2.km, min: s1.min + s2.min };
+                transitHtml = '<div class="seg-row"><strong>Transit ke BRT:</strong> ' + transitStop.name + modaTag('BRT') + ' <em>(' + s1.km.toFixed(2) + ' km · ~' + s1.min + ' mnt)</em></div>';
+            } else {
+                const sDirect = await fetchRoadSegment(startStop.latlng, endStop.latlng, 'transit');
+                const warnaKoridor = startStop.moda === 'FD1' ? '#0284C7' : (startStop.moda === 'FD2' ? '#D97706' : '#16A34A');
+                L.polyline(sDirect.latlngs, { color: warnaKoridor, weight: 5, opacity: 0.95 }).addTo(routeLayer);
+                segMain = sDirect;
+            }
+
+            L.circleMarker(startStop.latlng, { radius: 8, fillColor: '#16A34A', color: '#FFF', weight: 2.5, fillOpacity: 1 })
+                .bindTooltip('Halte Awal: ' + startStop.name + ' (' + startStop.labelModa + ')', { permanent: true, direction: 'top', className: 'pin-label' }).addTo(routeLayer);
+            L.circleMarker(endStop.latlng, { radius: 8, fillColor: '#0284C7', color: '#FFF', weight: 2.5, fillOpacity: 1 })
+                .bindTooltip('Halte Akhir: ' + endStop.name + ' (' + endStop.labelModa + ')', { permanent: true, direction: 'top', className: 'pin-label' }).addTo(routeLayer);
+            L.circleMarker(selectedDestination.latlng, { radius: 8, fillColor: '#DC2626', color: '#FFF', weight: 2.5, fillOpacity: 1 })
+                .bindTooltip('Tujuan: ' + selectedDestination.label, { permanent: true, direction: 'bottom', className: 'pin-label' }).addTo(routeLayer);
+
+            L.polyline(segWalk1.latlngs, { color: '#DC2626', weight: 3.5, dashArray: '6, 6' }).addTo(routeLayer);
+            L.polyline(segWalk2.latlngs, { color: '#DC2626', weight: 3.5, dashArray: '6, 6' }).addTo(routeLayer);
+
+            const totalKm = (segWalk1.km + segMain.km + segWalk2.km).toFixed(2);
+            const totalMin = segWalk1.min + segMain.min + segWalk2.min;
+
+            hasilRute.innerHTML =
+                '<div class="stop-summary">' +
+                '<div><strong>Halte Awal:</strong> ' + startStop.name + modaTag(startStop.moda) + '</div>' +
+                '<div style="margin-top:3px;"><strong>Halte Akhir:</strong> ' + endStop.name + modaTag(endStop.moda) + '</div>' +
+                '</div>' + transitHtml +
+                '<div class="seg-row"><strong>1. Asal → Halte Awal:</strong> ' + segWalk1.km.toFixed(2) + ' km · ~' + segWalk1.min + ' mnt</div>' +
+                '<div class="seg-row"><strong>2. Halte Awal → Halte Akhir:</strong> ' + segMain.km.toFixed(2) + ' km · ~' + segMain.min + ' mnt</div>' +
+                '<div class="seg-row"><strong>3. Halte Akhir → Tujuan:</strong> ' + segWalk2.km.toFixed(2) + ' km · ~' + segWalk2.min + ' mnt</div>' +
+                '<div class="total-row">Total: ' + totalKm + ' km · ~' + totalMin + ' menit</div>';
+
+            map.fitBounds(L.latLngBounds([selectedOrigin.latlng, startStop.latlng, endStop.latlng, selectedDestination.latlng]), { padding: [55, 55] });
+        });
+
+        document.getElementById('btnReset').addEventListener('click', function () {
+            if (originMarker) { map.removeLayer(originMarker); originMarker = null; }
+            selectedOrigin = null;
+            selectedDestination = null;
+            inputAsal.value = '';
+            inputTujuan.value = '';
+            statusAsal.textContent = 'Asal: belum dipilih';
+            hasilRute.innerHTML = '';
+            hasilRute.classList.remove('show');
+            routeLayer.clearLayers();
+            exitFocusMode();
+        });
+    </script>
+</body>
+</html>
